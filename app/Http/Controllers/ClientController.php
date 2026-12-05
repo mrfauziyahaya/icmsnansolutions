@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
+use App\Services\ClientDocuments;
 use App\Services\InvoiceService;
 use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class ClientController extends Controller
 {
@@ -91,7 +91,7 @@ class ClientController extends Controller
         // Handle document upload
         if ($request->hasFile('document')) {
             $document = $request->file('document');
-            $path = $document->store('documents', 'public');
+            $path = app(ClientDocuments::class)->store($document);
             
             $client->document_name = $document->getClientOriginalName();
             $client->document_path = $path;
@@ -166,14 +166,14 @@ class ClientController extends Controller
         }
 
         if ($request->hasFile('document')) {
-            if ($client->document_path) {
-                Storage::delete('public/' . $client->document_path);
-            }
+            // The old code deleted on the wrong disk, so replaced documents
+            // stayed public forever.
+            app(ClientDocuments::class)->delete($client->document_path);
             $document = $request->file('document');
-            $documentName = $document->getClientOriginalName();
-            $documentPath = $document->store('documents', 'public');
-            $validated['document_name'] = $documentName;
-            $validated['document_path'] = $documentPath;
+            $validated['document_name'] = $document->getClientOriginalName();
+            $validated['document_path'] = app(ClientDocuments::class)->store($document);
+            $validated['document_type'] = $document->getClientMimeType();
+            $validated['document_uploaded_at'] = now();
         }
 
         $financialChanged = array_intersect_key($validated, array_flip(['nettpremium', 'premium', 'road_tax_price']))
@@ -197,10 +197,7 @@ class ClientController extends Controller
      */
     public function destroy(Client $client)
     {
-        // Delete document if exists
-        if ($client->document_path) {
-            Storage::disk('public')->delete($client->document_path);
-        }
+        app(ClientDocuments::class)->delete($client->document_path);
 
         $client->delete();
 
@@ -208,10 +205,16 @@ class ClientController extends Controller
             ->with('success', 'Client deleted successfully.');
     }
 
+    /** Open the client's policy document (staff only, via the auth group). */
+    public function document(Client $client, ClientDocuments $documents)
+    {
+        return $documents->respond($client);
+    }
+
     public function deleteDocument(Client $client)
     {
         if ($client->document_path) {
-            Storage::disk('public')->delete($client->document_path);
+            app(ClientDocuments::class)->delete($client->document_path);
             
             $client->update([
                 'document_name' => null,

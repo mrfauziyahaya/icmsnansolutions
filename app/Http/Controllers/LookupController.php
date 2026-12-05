@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
+use App\Services\ClientDocuments;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 
 class LookupController extends Controller
 {
@@ -34,7 +36,13 @@ class LookupController extends Controller
             ->first();
 
         if ($client) {
-            return view('lookup.show', compact('client'));
+            // The cover note is on the private disk: hand out a link that works
+            // for half an hour and only for this client.
+            $documentUrl = $client->document_path
+                ? URL::temporarySignedRoute('lookup.document', now()->addMinutes(30), $client)
+                : null;
+
+            return view('lookup.show', compact('client', 'documentUrl'));
         }
 
         return view('lookup.index', [
@@ -42,5 +50,11 @@ class LookupController extends Controller
             'plate' => $plate,
             'error' => 'No policy found matching those details.',
         ]);
+    }
+
+    /** The customer's document, through the signed link from the lookup page. */
+    public function document(Client $client, ClientDocuments $documents)
+    {
+        return $documents->respond($client);
     }
 }

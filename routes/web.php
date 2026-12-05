@@ -25,6 +25,7 @@ Route::post('/hubungi', [\App\Http\Controllers\ContactController::class, 'store'
 
 // Public policy lookup — no auth required
 Route::get('/lookup', [LookupController::class, 'index'])->middleware('throttle:10,1')->name('lookup');
+Route::get('/lookup/document/{client}', [LookupController::class, 'document'])->middleware(['signed', 'throttle:20,1'])->name('lookup.document');
 
 // Public quote request form — no auth required
 Route::get('/quote-request', [QuoteRequestController::class, 'create'])->name('quote.create');
@@ -51,6 +52,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Client Management Routes
     Route::get('/clients/expiring', [ClientController::class, 'expiring'])->name('clients.expiring');
     Route::patch('/clients/{client}/renew', [ClientController::class, 'renew'])->name('clients.renew');
+    Route::get('clients/{client}/document', [ClientController::class, 'document'])->name('clients.document');
     Route::delete('clients/{client}/document', [ClientController::class, 'deleteDocument'])->name('clients.delete-document');
     Route::get('/clients/download', [ClientController::class, 'download'])->name('clients.download');
     Route::resource('clients', ClientController::class);

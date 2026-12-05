@@ -105,7 +105,7 @@
                     <p class="text-sm font-medium text-gray-900">{{ $client->document_name }}</p>
                     <p class="text-xs text-gray-500 mt-0.5">Uploaded {{ $client->document_uploaded_at?->format('d/m/Y') ?? '' }}</p>
                 </div>
-                <a href="{{ asset('storage/' . $client->document_path) }}" target="_blank"
+                <a href="{{ $documentUrl }}" target="_blank"
                    class="inline-flex items-center rounded-md bg-orange-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-orange-500">
                     Download Document
                 </a>

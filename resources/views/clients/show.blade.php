@@ -161,7 +161,7 @@
                                 </div> -->
                                 <div>
                                     <p class="text-sm text-gray-500">Download</p>
-                                    <a href="{{ asset('storage/' . $client->document_path) }}" target="_blank" class="text-orange-600 hover:text-orange-900">
+                                    <a href="{{ route('clients.document', $client) }}" target="_blank" class="text-orange-600 hover:text-orange-900">
                                         Download Document
                                     </a>
                                 </div>
