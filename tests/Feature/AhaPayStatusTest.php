@@ -91,6 +91,44 @@ class AhaPayStatusTest extends TestCase
     }
 
     /**
+     * A paid order of the attacker's own (small) cannot settle someone else's
+     * payment by quoting their reference: the order must be the one we created.
+     */
+    public function test_a_paid_order_cannot_settle_a_different_payment(): void
+    {
+        $this->fakeStatus('PAYMENT_SUCCESSFUL');
+        $payment = $this->payment();
+
+        $this->postJson('/webhooks/payments/ahapay', [
+            'online_order_id'  => 'ATTACKERS-OWN-ORDER',
+            'reference_number' => 'PAY-2026-0021',
+            'status'           => 'PAYMENT_SUCCESSFUL',
+        ])->assertStatus(400);
+
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    /** AhaPay's own record of the order must name the same reference. */
+    public function test_an_order_whose_status_names_another_reference_is_refused(): void
+    {
+        Http::fake([
+            self::BASE . '/*' => Http::response(['data' => [
+                'online_order_status' => 'PAYMENT_SUCCESSFUL',
+                'reference_number'    => 'PAY-2026-9999',
+                'online_order_id'     => 'aBLFYXb3394N9qU4',
+            ]], 200),
+        ]);
+        $payment = $this->payment();
+
+        $this->postJson('/webhooks/payments/ahapay', [
+            'online_order_id'  => 'aBLFYXb3394N9qU4',
+            'reference_number' => 'PAY-2026-0021',
+        ])->assertStatus(400);
+
+        $this->assertSame('pending', $payment->fresh()->status);
+    }
+
+    /**
      * "approved" is AhaPay's BNPL credit-scoring flag, not payment — a live
      * paid order carries approved=true *and* PAYMENT_SUCCESSFUL. Treating it as
      * paid would settle an unpaid order, so it must stay pending.

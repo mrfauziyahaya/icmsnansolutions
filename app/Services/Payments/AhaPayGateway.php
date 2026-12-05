@@ -109,10 +109,27 @@ class AhaPayGateway implements PaymentGateway, SiteAwareGateway
         // Don't trust the status in the callback body — re-fetch it from AhaPay's
         // authenticated status endpoint so a forged callback can't settle an order
         // (the shared HMAC secret is optional; this keeps us safe without it).
+        $reference = (string) data_get($body, 'reference_number');
+
+        // The order must be the one we created for this payment. Otherwise a
+        // genuinely paid order (say RM50) could settle any other pending payment
+        // by quoting its reference.
+        $payment = Payment::where('reference', $reference)->first();
+        if ($payment && $payment->gateway_reference !== (string) $orderId) {
+            Log::warning('AhaPay callback order does not match the payment.', ['reference' => $reference]);
+            throw new GatewayException('AhaPay order does not belong to this payment.');
+        }
+
         $result = $this->queryStatus($orderId);
 
+        // And AhaPay's own record of the order must name the same reference.
+        if (filled($result['reference']) && $result['reference'] !== $reference) {
+            Log::warning('AhaPay order status names another reference.', ['reference' => $reference]);
+            throw new GatewayException('AhaPay order belongs to another reference.');
+        }
+
         return [
-            'reference'         => data_get($body, 'reference_number'),
+            'reference'         => $reference,
             'gateway_reference' => $orderId,
             'status'            => $result['status'],
             'reason'            => $result['reason'],
@@ -153,7 +170,11 @@ class AhaPayGateway implements PaymentGateway, SiteAwareGateway
             $status = 'pending';
         }
 
-        return ['status' => $status, 'reason' => $status === 'pending' ? null : 'AhaPay status: ' . $s];
+        return [
+            'status'    => $status,
+            'reason'    => $status === 'pending' ? null : 'AhaPay status: ' . $s,
+            'reference' => $response->json('data.reference_number') ?? $response->json('reference_number'),
+        ];
     }
 
     /**
@@ -214,9 +235,7 @@ class AhaPayGateway implements PaymentGateway, SiteAwareGateway
 
         if (! hash_equals($computed, $received)) {
             Log::warning('AhaPay callback signature mismatch.', [
-                'ip'       => $request->ip(),
-                'computed' => $computed,      // logged to confirm the payload shape in sandbox
-                'received' => $received,
+                'ip' => $request->ip(),
             ]);
             throw new GatewayException('AhaPay signature verification failed.');
         }
