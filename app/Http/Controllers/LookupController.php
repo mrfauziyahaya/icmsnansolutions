@@ -7,48 +7,40 @@ use Illuminate\Http\Request;
 
 class LookupController extends Controller
 {
+    /**
+     * Public policy lookup. Both the IC / company no. and the plate must match:
+     * an IC number alone is too easy to come by to unlock a client's name,
+     * address, phone and policy. The route is rate-limited in routes/web.php.
+     */
     public function index(Request $request)
     {
-        $ic    = strtoupper(trim($request->query('ic', '')));
-        $plate = strtoupper(trim($request->query('plate', '')));
+        $ic    = strtoupper(trim((string) $request->query('ic', '')));
+        $plate = strtoupper(preg_replace('/\s+/', '', (string) $request->query('plate', '')));
 
-        // If both params supplied (e.g. from WhatsApp link), auto-search
-        if ($ic && $plate) {
-            $client = Client::where('mykad_companyno', $ic)
-                            ->where('plate', $plate)
-                            ->first();
-
-            if ($client) {
-                return view('lookup.show', compact('client'));
-            }
-
-            return view('lookup.index', [
-                'ic'     => $ic,
-                'plate'  => $plate,
-                'error'  => 'No policy found matching those details.',
-            ]);
+        if ($ic === '' && $plate === '') {
+            return view('lookup.index', ['ic' => '', 'plate' => '']);
         }
 
-        // IC only — show all vehicles for that IC
-        if ($ic) {
-            $clients = Client::where('mykad_companyno', $ic)->get();
-
-            if ($clients->count() === 1) {
-                $client = $clients->first();
-                return view('lookup.show', compact('client'));
-            }
-
-            if ($clients->count() > 1) {
-                return view('lookup.index', compact('ic', 'plate', 'clients'));
-            }
-
+        if ($ic === '' || $plate === '') {
             return view('lookup.index', [
                 'ic'    => $ic,
                 'plate' => $plate,
-                'error' => 'No policy found for that IC / Company No.',
+                'error' => 'Please enter both your IC / Company No. and your vehicle plate number.',
             ]);
         }
 
-        return view('lookup.index', ['ic' => '', 'plate' => '']);
+        $client = Client::where('mykad_companyno', $ic)
+            ->whereRaw("REPLACE(UPPER(plate), ' ', '') = ?", [$plate])
+            ->first();
+
+        if ($client) {
+            return view('lookup.show', compact('client'));
+        }
+
+        return view('lookup.index', [
+            'ic'    => $ic,
+            'plate' => $plate,
+            'error' => 'No policy found matching those details.',
+        ]);
     }
 }
