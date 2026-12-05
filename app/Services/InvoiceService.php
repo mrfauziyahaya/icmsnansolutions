@@ -10,6 +10,30 @@ use Illuminate\Support\Facades\Storage;
 
 class InvoiceService
 {
+    public const DISK = 'local';
+
+    /**
+     * Move an invoice PDF that an older release wrote to the public disk onto
+     * the private one, and delete the public copy. Safe to repeat.
+     * Returns true when a file was moved.
+     */
+    public function makePrivate(Invoice $invoice): bool
+    {
+        $path = $invoice->pdf_path;
+
+        if (! $path || ! Storage::disk('public')->exists($path)) {
+            return false;
+        }
+
+        if (! Storage::disk(self::DISK)->exists($path)) {
+            Storage::disk(self::DISK)->put($path, Storage::disk('public')->get($path));
+        }
+
+        Storage::disk('public')->delete($path);
+
+        return true;
+    }
+
     public function generate(Client $client, string $type): Invoice
     {
         $nett    = (float) $client->nettpremium;
@@ -30,7 +54,9 @@ class InvoiceService
 
         $pdf  = $this->buildPdf($invoice, $client);
         $path = 'invoices/' . $invoice->invoice_number . '.pdf';
-        Storage::disk('public')->put($path, $pdf->output());
+        // Private disk: the PDF carries MyKad, address and premiums. Staff fetch
+        // it through the authenticated invoices.download route only.
+        Storage::disk(self::DISK)->put($path, $pdf->output());
 
         $invoice->update(['pdf_path' => $path]);
 
