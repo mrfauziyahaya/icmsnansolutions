@@ -247,7 +247,7 @@
                                             <div class="flex items-center justify-between">
                                                 <div>
                                                     <p class="text-sm font-medium text-gray-900">{{ $client->document_name }}</p>
-                                                    <a href="{{ asset('storage/' . $client->document_path) }}" target="_blank" class="text-orange-600 hover:text-orange-900 text-sm">
+                                                    <a href="{{ route('clients.document', $client) }}" target="_blank" class="text-orange-600 hover:text-orange-900 text-sm">
                                                         View Current Document
                                                     </a>
                                                 </div>

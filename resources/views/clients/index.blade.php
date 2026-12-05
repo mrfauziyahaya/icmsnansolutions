@@ -212,7 +212,7 @@
                                                 </td>
                                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-center">
                                                     @if($client->document_path)
-                                                        <a href="{{ Storage::url($client->document_path) }}" target="_blank" class="text-blue-600 hover:text-blue-900">
+                                                        <a href="{{ route('clients.document', $client) }}" target="_blank" class="text-blue-600 hover:text-blue-900">
                                                             File
                                                         </a>
                                                     @else
