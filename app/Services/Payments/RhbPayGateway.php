@@ -288,6 +288,10 @@ class RhbPayGateway implements PaymentGateway, SiteAwareGateway, FormPostGateway
             throw new GatewayException('RHB Pay token uses an unexpected algorithm.');
         }
 
+        if (blank($this->cfg('response_key'))) {
+            throw new GatewayException('RHB Pay response key is not configured.');
+        }
+
         $expected = $this->b64url(hash_hmac('sha256', "{$h}.{$p}", (string) $this->cfg('response_key'), true));
 
         if (! hash_equals($expected, $s)) {

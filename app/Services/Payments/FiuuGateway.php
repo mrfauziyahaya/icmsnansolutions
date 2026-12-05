@@ -118,6 +118,10 @@ class FiuuGateway implements PaymentGateway, SiteAwareGateway
 
         $secretKey = $this->cfg('secret_key');
 
+        if (blank($secretKey)) {
+            throw new GatewayException('Fiuu callback secret is not configured.');
+        }
+
         // Recompute the skey exactly as Fiuu documents it. A mismatch means the
         // payload was forged or altered — refuse it.
         $key0 = md5($tranID . $orderid . $status . $domain . $amount . $currency);
