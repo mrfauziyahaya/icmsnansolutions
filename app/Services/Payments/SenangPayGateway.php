@@ -117,6 +117,11 @@ class SenangPayGateway implements PaymentGateway, SiteAwareGateway
     public function verifyCallback(Request $request): array
     {
         $secretKey = $this->cfg('secret_key');
+
+        if (blank($secretKey)) {
+            throw new GatewayException('senangPay callback secret is not configured.');
+        }
+
         $rawBody   = $request->getContent();
         $received  = (string) $request->header('Signature');
 

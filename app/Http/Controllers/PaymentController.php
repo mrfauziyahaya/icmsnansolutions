@@ -198,10 +198,18 @@ class PaymentController extends Controller
         }
 
         // Verify with the credentials of the site this callback arrived on.
-        $site = $this->siteForRequest($request);
+        $site   = $this->siteForRequest($request);
+        $driver = $this->gateways->driver($gateway, $site);
+
+        // A gateway without its credentials on this site cannot verify anything:
+        // a blank secret would let anyone sign a "paid" callback. Refuse.
+        if (! $driver->isConfigured()) {
+            Log::warning("Webhook [{$gateway}] refused: not configured on site '{$site}'.");
+            return response()->json(['error' => 'not configured'], 400);
+        }
 
         try {
-            $result = $this->gateways->driver($gateway, $site)->verifyCallback($request);
+            $result = $driver->verifyCallback($request);
         } catch (GatewayException $e) {
             Log::error("Webhook [{$gateway}] rejected: {$e->getMessage()}");
 
@@ -226,6 +234,12 @@ class PaymentController extends Controller
         if ($payment->site !== $site) {
             Log::warning("Webhook [{$gateway}] site mismatch for {$payment->reference}: arrived on '{$site}', payment belongs to '{$payment->site}'.");
             return response()->json(['error' => 'site mismatch'], 409);
+        }
+
+        // Only the gateway the payment was created on may settle it.
+        if ($payment->gateway !== $gateway) {
+            Log::warning("Webhook [{$gateway}] gateway mismatch for {$payment->reference}: payment uses '{$payment->gateway}'.");
+            return response()->json(['error' => 'gateway mismatch'], 409);
         }
 
         // Idempotent: gateways retry, and a settled payment must not be reopened.
