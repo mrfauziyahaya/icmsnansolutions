@@ -21,14 +21,14 @@ Route::view('/cancellation-refund-policy', 'legal.cancellation-refund')->name('l
 Route::view('/service-delivery-policy', 'legal.service-delivery')->name('legal.delivery');
 
 // Public contact form
-Route::post('/hubungi', [\App\Http\Controllers\ContactController::class, 'store'])->name('contact.store');
+Route::post('/hubungi', [\App\Http\Controllers\ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
 
 // Public policy lookup — no auth required
 Route::get('/lookup', [LookupController::class, 'index'])->name('lookup');
 
 // Public quote request form — no auth required
 Route::get('/quote-request', [QuoteRequestController::class, 'create'])->name('quote.create');
-Route::post('/quote-request', [QuoteRequestController::class, 'store'])->name('quote.store');
+Route::post('/quote-request', [QuoteRequestController::class, 'store'])->middleware('throttle:5,1')->name('quote.store');
 Route::get('/quote-request/success', [QuoteRequestController::class, 'success'])->name('quote.success');
 
 // Public blog (nansolutions only — reniu's route allowlist omits these)
@@ -37,13 +37,13 @@ Route::get('/blog/{post:slug}', [\App\Http\Controllers\BlogController::class, 's
 
 // Public payment checkout — no auth required
 Route::get('/pay', [PaymentController::class, 'create'])->name('pay.create');
-Route::post('/pay', [PaymentController::class, 'store'])->name('pay.store');
+Route::post('/pay', [PaymentController::class, 'store'])->middleware('throttle:10,1')->name('pay.store');
 Route::get('/pay/handoff/{reference}', [PaymentController::class, 'handoff'])->middleware('signed:relative')->name('pay.handoff');
 Route::get('/pay/success', [PaymentController::class, 'success'])->name('pay.success');
 Route::get('/pay/failed', [PaymentController::class, 'failed'])->name('pay.failed');
 
 // Gateway webhook — CSRF-exempt (see bootstrap/app.php); verified inside the driver
-Route::post('/webhooks/payments/{gateway}', [PaymentController::class, 'webhook'])->name('pay.webhook');
+Route::post('/webhooks/payments/{gateway}', [PaymentController::class, 'webhook'])->middleware('throttle:120,1')->name('pay.webhook');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

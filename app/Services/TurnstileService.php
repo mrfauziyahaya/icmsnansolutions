@@ -29,13 +29,18 @@ class TurnstileService
     }
 
     /**
-     * Verify a Turnstile token. When Turnstile is not configured the check is
-     * skipped so local/staging still work, but that is logged — production
-     * should always have the keys set.
+     * Verify a Turnstile token. Without keys the check is skipped locally and
+     * in tests, but in production it fails closed: a missing key must not
+     * silently switch the captcha off on the public forms.
      */
     public function verify(?string $token, ?string $ip = null, ?string $site = null): bool
     {
         if (! $this->isConfigured($site)) {
+            if (app()->isProduction()) {
+                Log::error('Turnstile is not configured in production — form refused.', ['site' => $site ?? site()->key()]);
+                return false;
+            }
+
             Log::warning('Turnstile is not configured — captcha check skipped.', ['site' => $site ?? site()->key()]);
             return true;
         }
