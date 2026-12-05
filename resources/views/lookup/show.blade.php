@@ -84,10 +84,6 @@
                     <dd class="font-medium text-gray-900 mt-0.5">{{ $client->renewal_date?->format('d/m/Y') ?? '—' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-gray-500">Nett Premium</dt>
-                    <dd class="font-medium text-gray-900 mt-0.5">RM {{ number_format($client->nettpremium, 2) }}</dd>
-                </div>
-                <div>
                     <dt class="text-gray-500">Premium</dt>
                     <dd class="font-medium text-gray-900 mt-0.5">RM {{ number_format($client->premium, 2) }}</dd>
                 </div>

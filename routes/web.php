@@ -24,7 +24,7 @@ Route::view('/service-delivery-policy', 'legal.service-delivery')->name('legal.d
 Route::post('/hubungi', [\App\Http\Controllers\ContactController::class, 'store'])->name('contact.store');
 
 // Public policy lookup — no auth required
-Route::get('/lookup', [LookupController::class, 'index'])->name('lookup');
+Route::get('/lookup', [LookupController::class, 'index'])->middleware('throttle:10,1')->name('lookup');
 
 // Public quote request form — no auth required
 Route::get('/quote-request', [QuoteRequestController::class, 'create'])->name('quote.create');
